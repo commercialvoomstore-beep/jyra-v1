@@ -1,14 +1,26 @@
 # monjyra
 
-Première interface de démonstration pour la gestion des tickets. Les données sont fictives et conservées uniquement dans le stockage local du navigateur. Aucun compte, e-mail, rôle ou droit d'accès réel n'est connecté ; ne pas utiliser avec des données sensibles ni en production.
+Application React de gestion des tickets. Sans configuration Supabase, l'interface utilise des données fictives enregistrées uniquement dans le navigateur. Avec les deux variables ci-dessous, elle demande une connexion Supabase et charge les tickets réels selon les règles RLS.
 
 ## Démarrage
 
 ```sh
 npm install
 npm run dev
+npm run build
 ```
 
-`npm run build` vérifie la compilation. Les étapes suivantes comprennent l'authentification et les règles RLS Supabase, la persistance serveur, puis l'intégration Microsoft Graph et les notifications. L'envoi depuis les alias doit être vérifié dans Microsoft 365.
+Pour activer Supabase en local, copiez `.env.example` en `.env.local` et renseignez les deux valeurs publiques du projet. Redémarrez le serveur après modification.
 
-Les premières fondations de données et de sécurité Supabase sont dans [`supabase/`](supabase/README.md). Elles ne sont pas encore reliées à l'interface de démonstration.
+## Déploiement Netlify
+
+Dans **Site configuration → Environment variables**, ajouter :
+
+- `VITE_SUPABASE_URL` : URL du projet Supabase.
+- `VITE_SUPABASE_PUBLISHABLE_KEY` : clé publique « publishable » ou ancienne clé `anon`.
+
+Ces valeurs sont visibles dans le navigateur. **Ne jamais utiliser une clé secrète ou `service_role`.** Redéployer ensuite le site (les variables Vite sont intégrées lors de la compilation). La commande de build est `npm run build` et le répertoire de publication est `dist`.
+
+La migration et la création du premier profil administrateur sont décrites dans [`supabase/`](supabase/README.md). Un utilisateur sans profil actif ne peut pas lire les données. L'interface permet la connexion, la consultation, la prise en charge, la modification du statut/de la priorité et les notes internes selon les droits de la migration. La liste est chargée au démarrage et après une action ; elle ne se met pas encore à jour en temps réel.
+
+**Fonctions non encore disponibles :** réception et envoi des e-mails Outlook, création automatique de tickets, pièces jointes, notifications, réinitialisation de mot de passe depuis l'interface et gestion des utilisateurs. Aucun e-mail n'est envoyé ou reçu. L'intégration Supabase doit être vérifiée sur un projet configuré avant utilisation réelle.

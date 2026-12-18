@@ -9,3 +9,11 @@ export function normalizeMailbox(value) {
   const address = value.trim().toLowerCase();
   return address.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? address : null;
 }
+
+// Fail closed: an absent or invalid date must never cause an old message to be imported.
+export function isAtOrAfter(receivedAt, cutoff) {
+  if (typeof receivedAt !== 'string' || typeof cutoff !== 'string') throw new Error('Receipt date or cutoff missing');
+  const received = Date.parse(receivedAt), start = Date.parse(cutoff);
+  if (!Number.isFinite(received) || !Number.isFinite(start)) throw new Error('Invalid receipt date or cutoff');
+  return received >= start;
+}

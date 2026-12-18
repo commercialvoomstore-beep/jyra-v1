@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { graphUrl, normalizeMailbox } from './helpers.mjs';
+import { graphUrl, normalizeMailbox, isAtOrAfter } from './helpers.mjs';
 
 type Address = { emailAddress?: { address?: string; name?: string } };
 type Message = {
@@ -39,9 +39,12 @@ Deno.serve(async (req) => {
     mailbox = requested;
     db = createClient(required('SUPABASE_URL'), required('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
     lease = crypto.randomUUID();
-    const acquired = await db.rpc('graph_mailbox_acquire', { p_mailbox: mailbox, p_token: lease });
+    const acquired = await db.rpc('graph_mailbox_acquire_since', { p_mailbox: mailbox, p_token: lease });
     if (acquired.error) throw acquired.error;
     if (acquired.data === null) { lease = undefined; return new Response('Synchronization already running', { status: 409 }); }
+
+    const cutoff = acquired.data.import_after;
+    if (typeof cutoff !== 'string' || !Number.isFinite(Date.parse(cutoff))) throw new Error('Mailbox activation date missing');
 
     const tokenResponse = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -52,7 +55,7 @@ Deno.serve(async (req) => {
     if (!token) throw new Error('Microsoft token missing');
     const base = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/mailFolders/inbox/messages/delta`;
     const start = `${base}?$select=id,conversationId,subject,from,toRecipients,ccRecipients,body,receivedDateTime,hasAttachments`;
-    let next = graphUrl(acquired.data || start);
+    let next = graphUrl(acquired.data.next_url || start);
     let pages = 0, imported = 0, review = 0;
     // One page per request limits function duration. Checkpointing is done only after the whole page succeeds.
     const response = await fetch(next, { headers: { Authorization: `Bearer ${token}`, Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
@@ -61,6 +64,7 @@ Deno.serve(async (req) => {
     if (!Array.isArray(data.value)) throw new Error('Invalid Graph response');
     for (const message of data.value as Message[]) {
       if (message['@removed']) continue;
+      if (!isAtOrAfter(message.receivedDateTime, cutoff)) continue;
       const sender = message.from?.emailAddress?.address?.trim().toLowerCase();
       if (!message.id || !sender) throw new Error('Message is missing its id or sender; cursor preserved');
       // Ignore messages sent by the monitored mailbox itself.

@@ -16,4 +16,4 @@ values ('IDENTIFIANT_UUID_DE_L_UTILISATEUR', 'Administrateur', 'admin');
 
 La gestion des comptes depuis l'interface n'est pas encore implémentée. La migration n'est pas automatiquement appliquée. L'interface utilise Supabase si les variables publiques documentées dans le README principal sont configurées ; sinon elle reste une démonstration locale. Outlook n'est pas encore activé. Les pièces jointes, l'envoi de mails, les notifications, les transferts/libérations par un collaborateur et les tests d'intégration restent à réaliser. La réception préparée nécessite une configuration supplémentaire et ne doit pas être utilisée en production sans tests.
 
-La préparation de la réception Outlook est décrite dans [GRAPH_SETUP.md](GRAPH_SETUP.md). Elle nécessite une migration supplémentaire, une configuration Microsoft et un planificateur ; elle n’est pas activée automatiquement.
+La préparation de la réception Outlook pour neuf boîtes est décrite dans [GRAPH_SETUP.md](GRAPH_SETUP.md). Elle nécessite des migrations supplémentaires, une configuration Microsoft et un planificateur ; elle n’est pas activée automatiquement et reste à tester.

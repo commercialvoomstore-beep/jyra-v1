@@ -1,0 +1,3 @@
+[functions.graph-sync]
+# The function authenticates the scheduler with GRAPH_SYNC_SECRET itself.
+verify_jwt = false

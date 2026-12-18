@@ -1,0 +1,92 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+type Address = { emailAddress?: { address?: string; name?: string } };
+type Message = {
+  id?: string; conversationId?: string; subject?: string; receivedDateTime?: string;
+  from?: Address; toRecipients?: Address[]; ccRecipients?: Address[];
+  body?: { contentType?: string; content?: string }; hasAttachments?: boolean;
+  '@removed'?: unknown;
+};
+
+function required(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error(`Missing configuration: ${name}`);
+  return value;
+}
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const encode = new TextEncoder();
+  const [left, right] = await Promise.all([crypto.subtle.digest('SHA-256', encode.encode(a)), crypto.subtle.digest('SHA-256', encode.encode(b))]);
+  return new Uint8Array(left).every((v, i) => v === new Uint8Array(right)[i]);
+}
+function graphUrl(value: string): string {
+  const parsed = new URL(value);
+  if (parsed.protocol !== 'https:' || parsed.hostname !== 'graph.microsoft.com' || parsed.port || parsed.username || parsed.password || !parsed.pathname.startsWith('/v1.0/')) throw new Error('Invalid Graph continuation URL');
+  return parsed.toString();
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  let lease: string | undefined;
+  let db: ReturnType<typeof createClient> | undefined;
+  try {
+    const secret = required('GRAPH_SYNC_SECRET');
+    const supplied = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+    if (!supplied || !(await sameSecret(supplied, secret))) return new Response('Unauthorized', { status: 401 });
+    const tenant = required('GRAPH_TENANT_ID');
+    const clientId = required('GRAPH_CLIENT_ID');
+    const clientSecret = required('GRAPH_CLIENT_SECRET');
+    const mailbox = required('GRAPH_MAILBOX');
+    db = createClient(required('SUPABASE_URL'), required('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+    lease = crypto.randomUUID();
+    const acquired = await db.rpc('graph_acquire_lease', { p_token: lease });
+    if (acquired.error) throw acquired.error;
+    if (acquired.data === null) { lease = undefined; return new Response('Synchronization already running', { status: 409 }); }
+
+    const tokenResponse = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }),
+    });
+    if (!tokenResponse.ok) throw new Error(`Microsoft token request failed (${tokenResponse.status})`);
+    const token = (await tokenResponse.json()).access_token;
+    if (!token) throw new Error('Microsoft token missing');
+    const base = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/mailFolders/inbox/messages/delta`;
+    const start = `${base}?$select=id,conversationId,subject,from,toRecipients,ccRecipients,body,receivedDateTime,hasAttachments`;
+    let next = graphUrl(acquired.data || start);
+    let pages = 0, imported = 0, review = 0;
+    // One page per request limits function duration. Checkpointing is done only after the whole page succeeds.
+    const response = await fetch(next, { headers: { Authorization: `Bearer ${token}`, Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
+    if (!response.ok) throw new Error(`Microsoft Graph request failed (${response.status}); cursor preserved`);
+    const data = await response.json();
+    if (!Array.isArray(data.value)) throw new Error('Invalid Graph response');
+    for (const message of data.value as Message[]) {
+      if (message['@removed']) continue;
+      const sender = message.from?.emailAddress?.address?.trim().toLowerCase();
+      if (!message.id || !sender) throw new Error('Message is missing its id or sender; cursor preserved');
+      // Ignore messages sent by the monitored mailbox itself.
+      if (sender === mailbox.toLowerCase()) continue;
+      if (message.body?.contentType && message.body.contentType.toLowerCase() !== 'text') throw new Error('Graph did not return a plain-text body; cursor preserved');
+      const recipients = [...(message.toRecipients || []), ...(message.ccRecipients || [])].map(r => r.emailAddress?.address?.trim().toLowerCase()).filter((v): v is string => Boolean(v));
+      const result = await db.rpc('graph_import_message', {
+        p_graph_id: message.id, p_conversation_id: message.conversationId || null,
+        p_sender_email: sender, p_sender_name: message.from?.emailAddress?.name || null,
+        p_recipients: [...new Set(recipients)], p_subject: message.subject || '',
+        p_body: message.body?.content || '', p_received_at: message.receivedDateTime || null,
+        p_has_attachments: Boolean(message.hasAttachments),
+      });
+      if (result.error) throw result.error;
+      if (result.data === 'imported') imported++;
+      if (result.data === 'review') review++;
+    }
+    const cursor = data['@odata.nextLink'] || data['@odata.deltaLink'];
+    if (!cursor) throw new Error('Graph cursor missing; cursor preserved');
+    const saved = await db.rpc('graph_save_cursor', { p_token: lease, p_url: graphUrl(cursor) });
+    if (saved.error || !saved.data) throw new Error('Unable to save Graph cursor');
+    pages++;
+    return Response.json({ pages, imported, review, has_more: Boolean(data['@odata.nextLink']) });
+  } catch (error) {
+    console.error('Graph synchronization failed:', error instanceof Error ? error.message : 'database error');
+    return new Response('Synchronization failed. Check server logs and configuration.', { status: 500 });
+  } finally {
+    if (db && lease) await db.rpc('graph_release_lease', { p_token: lease });
+  }
+});

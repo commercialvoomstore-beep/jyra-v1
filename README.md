@@ -25,4 +25,6 @@ La migration et la création du premier profil administrateur sont décrites dan
 
 **Fonctions non encore disponibles :** envoi des e-mails Outlook, pièces jointes, notifications, réinitialisation de mot de passe depuis l'interface et gestion des utilisateurs. Aucun e-mail n'est envoyé ou reçu. L'intégration Supabase doit être vérifiée sur un projet configuré avant utilisation réelle.
 
-Un prototype d’import Outlook est conservé dans [`supabase/GRAPH_SETUP.md`](supabase/GRAPH_SETUP.md), mais repose sur une hypothèse erronée de boîte unique. **Ne pas le déployer** : il doit être repensé pour les neuf boîtes distinctes.
+Un prototype d’import Outlook pour neuf boîtes distinctes est décrit dans [`supabase/GRAPH_SETUP.md`](supabase/GRAPH_SETUP.md). Il doit être configuré et testé avant activation ; l’envoi de réponses et les pièces jointes ne sont pas encore pris en charge.
+
+Les tests unitaires des contrôles Graph s’exécutent avec `node --test tests/graph-helpers.test.mjs`.

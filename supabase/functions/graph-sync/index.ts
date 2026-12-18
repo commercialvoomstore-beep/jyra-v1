@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { graphUrl, normalizeMailbox } from './helpers.mjs';
 
 type Address = { emailAddress?: { address?: string; name?: string } };
 type Message = {
@@ -18,15 +19,11 @@ async function sameSecret(a: string, b: string): Promise<boolean> {
   const [left, right] = await Promise.all([crypto.subtle.digest('SHA-256', encode.encode(a)), crypto.subtle.digest('SHA-256', encode.encode(b))]);
   return new Uint8Array(left).every((v, i) => v === new Uint8Array(right)[i]);
 }
-function graphUrl(value: string): string {
-  const parsed = new URL(value);
-  if (parsed.protocol !== 'https:' || parsed.hostname !== 'graph.microsoft.com' || parsed.port || parsed.username || parsed.password || !parsed.pathname.startsWith('/v1.0/')) throw new Error('Invalid Graph continuation URL');
-  return parsed.toString();
-}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   let lease: string | undefined;
+  let mailbox: string | undefined;
   let db: ReturnType<typeof createClient> | undefined;
   try {
     const secret = required('GRAPH_SYNC_SECRET');
@@ -35,10 +32,14 @@ Deno.serve(async (req) => {
     const tenant = required('GRAPH_TENANT_ID');
     const clientId = required('GRAPH_CLIENT_ID');
     const clientSecret = required('GRAPH_CLIENT_SECRET');
-    const mailbox = required('GRAPH_MAILBOX');
+    let body: unknown;
+    try { body = await req.json(); } catch { return new Response('Invalid request', { status: 400 }); }
+    const requested = body && typeof body === 'object' && 'mailbox' in body ? normalizeMailbox((body as {mailbox: unknown}).mailbox) : null;
+    if (!requested) return new Response('Invalid mailbox', { status: 400 });
+    mailbox = requested;
     db = createClient(required('SUPABASE_URL'), required('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
     lease = crypto.randomUUID();
-    const acquired = await db.rpc('graph_acquire_lease', { p_token: lease });
+    const acquired = await db.rpc('graph_mailbox_acquire', { p_mailbox: mailbox, p_token: lease });
     if (acquired.error) throw acquired.error;
     if (acquired.data === null) { lease = undefined; return new Response('Synchronization already running', { status: 409 }); }
 
@@ -65,11 +66,10 @@ Deno.serve(async (req) => {
       // Ignore messages sent by the monitored mailbox itself.
       if (sender === mailbox.toLowerCase()) continue;
       if (message.body?.contentType && message.body.contentType.toLowerCase() !== 'text') throw new Error('Graph did not return a plain-text body; cursor preserved');
-      const recipients = [...(message.toRecipients || []), ...(message.ccRecipients || [])].map(r => r.emailAddress?.address?.trim().toLowerCase()).filter((v): v is string => Boolean(v));
-      const result = await db.rpc('graph_import_message', {
-        p_graph_id: message.id, p_conversation_id: message.conversationId || null,
+      const result = await db.rpc('graph_mailbox_import', {
+        p_mailbox: mailbox, p_token: lease, p_graph_id: message.id, p_conversation_id: message.conversationId || null,
         p_sender_email: sender, p_sender_name: message.from?.emailAddress?.name || null,
-        p_recipients: [...new Set(recipients)], p_subject: message.subject || '',
+        p_subject: message.subject || '',
         p_body: message.body?.content || '', p_received_at: message.receivedDateTime || null,
         p_has_attachments: Boolean(message.hasAttachments),
       });
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     }
     const cursor = data['@odata.nextLink'] || data['@odata.deltaLink'];
     if (!cursor) throw new Error('Graph cursor missing; cursor preserved');
-    const saved = await db.rpc('graph_save_cursor', { p_token: lease, p_url: graphUrl(cursor) });
+    const saved = await db.rpc('graph_mailbox_save', { p_mailbox: mailbox, p_token: lease, p_url: graphUrl(cursor) });
     if (saved.error || !saved.data) throw new Error('Unable to save Graph cursor');
     pages++;
     return Response.json({ pages, imported, review, has_more: Boolean(data['@odata.nextLink']) });
@@ -87,6 +87,6 @@ Deno.serve(async (req) => {
     console.error('Graph synchronization failed:', error instanceof Error ? error.message : 'database error');
     return new Response('Synchronization failed. Check server logs and configuration.', { status: 500 });
   } finally {
-    if (db && lease) await db.rpc('graph_release_lease', { p_token: lease });
+    if (db && lease && mailbox) await db.rpc('graph_mailbox_release', { p_mailbox: mailbox, p_token: lease });
   }
 });

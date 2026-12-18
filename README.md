@@ -23,4 +23,6 @@ Ces valeurs sont visibles dans le navigateur. **Ne jamais utiliser une clé secr
 
 La migration et la création du premier profil administrateur sont décrites dans [`supabase/`](supabase/README.md). Un utilisateur sans profil actif ne peut pas lire les données. L'interface permet la connexion, la consultation, la prise en charge, la modification du statut/de la priorité et les notes internes selon les droits de la migration. La liste est chargée au démarrage et après une action ; elle ne se met pas encore à jour en temps réel.
 
-**Fonctions non encore disponibles :** réception et envoi des e-mails Outlook, création automatique de tickets, pièces jointes, notifications, réinitialisation de mot de passe depuis l'interface et gestion des utilisateurs. Aucun e-mail n'est envoyé ou reçu. L'intégration Supabase doit être vérifiée sur un projet configuré avant utilisation réelle.
+**Fonctions non encore disponibles :** envoi des e-mails Outlook, pièces jointes, notifications, réinitialisation de mot de passe depuis l'interface et gestion des utilisateurs. Aucun e-mail n'est envoyé ou reçu. L'intégration Supabase doit être vérifiée sur un projet configuré avant utilisation réelle.
+
+Un prototype d’import Outlook est conservé dans [`supabase/GRAPH_SETUP.md`](supabase/GRAPH_SETUP.md), mais repose sur une hypothèse erronée de boîte unique. **Ne pas le déployer** : il doit être repensé pour les neuf boîtes distinctes.

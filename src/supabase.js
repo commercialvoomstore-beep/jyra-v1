@@ -26,7 +26,7 @@ export async function loadTickets(userId) {
   ]);
   const categoryById = new Map(categories.map(c => [c.id, c.name]));
   const profileById = new Map(profiles.map(p => [p.id, p.display_name]));
-  const labels = { assignment: 'Attribution modifiée', status: 'Statut modifié', priority: 'Priorité modifiée', category: 'Catégorie modifiée' };
+  const labels = { assignment: 'Attribution modifiée', status: 'Statut modifié', priority: 'Priorité modifiée', category: 'Catégorie modifiée', incoming: 'Message client reçu', created: 'Ticket créé', attachments_pending: 'Pièces jointes non importées : consulter Outlook' };
   return {
     profile: profileResult.data,
     tickets: tickets.map(t => {

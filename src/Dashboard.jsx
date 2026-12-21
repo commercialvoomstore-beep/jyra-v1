@@ -1,12 +1,13 @@
 import React from 'react';
 import { ticketCounts } from './ticket-filters.mjs';
-import { ArrowRight, Inbox, Ticket, Clock3, CheckCircle2, Layers3, BarChart3 } from 'lucide-react';
+import { ArrowRight, Inbox, Ticket, Clock3, CheckCircle2, UserRoundCheck, Layers3, BarChart3 } from 'lucide-react';
 
 export default function Dashboard({ tickets, loading, profile, demo, onView, onOpen, statistics = false }) {
   const counts = ticketCounts(tickets);
   const stats = [
     {label: 'Total des tickets', value: counts.total, detail: 'Tous les tickets', icon: Ticket, tone: 'purple', action: 'all'},
     {label: 'Non attribués', value: counts.unassigned, detail: 'À prendre en charge', icon: Inbox, tone: 'orange', action: 'unassigned'},
+    {label: 'Tickets attribués', value: counts.assigned, detail: 'Avec un responsable', icon: UserRoundCheck, tone: 'teal', action: 'assigned'},
     {label: 'En cours', value: counts.inProgress, detail: 'Tickets en traitement', icon: Clock3, tone: 'blue', action: 'processing'},
     {label: 'Résolus', value: counts.resolved, detail: 'Tickets résolus ou fermés', icon: CheckCircle2, tone: 'green', action: 'resolved'},
   ];

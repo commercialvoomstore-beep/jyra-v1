@@ -24,7 +24,21 @@ test('les compteurs du tableau de bord correspondent aux filtres de la liste', a
     {status:'Fermé',owner:'David'},
   ];
   const counts = ticketCounts(tickets);
-  assert.deepEqual(counts, {total:6,unassigned:1,inProgress:3,resolved:2});
+  assert.deepEqual(counts, {total:6,unassigned:1,assigned:5,inProgress:3,resolved:2});
   assert.equal(tickets.filter(t=>matchesStatus(t.status,'En cours de traitement')).length, counts.inProgress);
   assert.equal(tickets.filter(t=>matchesStatus(t.status,'Résolus ou fermés')).length, counts.resolved);
+});
+
+
+test('tickets attribués : tout responsable, quel que soit le statut', async () => {
+  const { isAssigned, ticketCounts } = await import('../src/ticket-filters.mjs');
+  const tickets = [
+    { owner: 'Marie', assigneeId: 'user-1', status: 'Attribué' },
+    { owner: 'Marie', assigneeId: 'user-1', status: 'Fermé' },
+    { owner: 'Non attribué', assigneeId: null, status: 'Nouveau' },
+    { owner: 'David', status: 'En cours' },
+  ];
+  assert.equal(ticketCounts(tickets).assigned, 3);
+  assert.equal(ticketCounts(tickets).unassigned, 1);
+  assert.equal(tickets.filter(isAssigned).length, ticketCounts(tickets).assigned);
 });

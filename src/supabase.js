@@ -1,3 +1,4 @@
+import { formatTicketEvent } from './ticket-history.mjs';
 import { assignmentNotifications } from './notifications.mjs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -27,7 +28,6 @@ export async function loadTickets(userId) {
   ]);
   const categoryById = new Map(categories.map(c => [c.id, c.name]));
   const profileById = new Map(profiles.map(p => [p.id, p.display_name]));
-  const labels = { assignment: 'Attribution modifiée', status: 'Statut modifié', priority: 'Priorité modifiée', category: 'Catégorie modifiée', incoming: 'Message client reçu', created: 'Ticket créé', attachments_pending: 'Pièces jointes non importées : consulter Outlook' };
   return {
     profile: profileResult.data,
     notifications: assignmentNotifications(events, tickets, userId),
@@ -43,7 +43,7 @@ export async function loadTickets(userId) {
         date: t.created_at, body: firstIncoming?.body || 'Aucun message disponible.',
         events: [
           ...thread.filter(m => m.id !== firstIncoming?.id).map(m => ({text: `${m.kind === 'internal_note' ? 'Note interne' : m.kind === 'incoming' ? 'Message client' : 'Réponse envoyée'} : ${m.body}`, date: m.created_at})),
-          ...events.filter(e => e.ticket_id === t.id && e.event_type !== 'internal_note').map(e => ({text: `${labels[e.event_type] || e.event_type}${e.event_type === 'status' || e.event_type === 'priority' ? ` : ${e.new_value || ''}` : ''}`, date: e.created_at})),
+          ...events.filter(e => e.ticket_id === t.id && e.event_type !== 'internal_note').map(e => ({text: formatTicketEvent(e, profileById), date: e.created_at})),
         ].sort((a,b) => new Date(a.date) - new Date(b.date)),
       };
     }).reverse(),

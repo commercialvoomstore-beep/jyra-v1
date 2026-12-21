@@ -8,10 +8,15 @@ export function matchesStatus(status, filter) {
   return status === filter;
 }
 
+export function isAssigned(ticket) {
+  return Object.hasOwn(ticket, 'assigneeId') ? Boolean(ticket.assigneeId) : ticket.owner !== 'Non attribué';
+}
+
 export function ticketCounts(tickets) {
   return {
     total: tickets.length,
-    unassigned: tickets.filter(t => t.owner === 'Non attribué').length,
+    unassigned: tickets.filter(t => !isAssigned(t)).length,
+    assigned: tickets.filter(isAssigned).length,
     inProgress: tickets.filter(t => IN_PROGRESS_STATUSES.includes(t.status)).length,
     resolved: tickets.filter(t => RESOLVED_STATUSES.includes(t.status)).length,
   };

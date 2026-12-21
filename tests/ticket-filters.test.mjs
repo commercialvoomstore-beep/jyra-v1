@@ -12,3 +12,19 @@ test('les filtres individuels et tous les statuts restent disponibles', () => {
   assert.equal(matchesStatus('Résolu', 'Résolu'), true);
   assert.equal(matchesStatus('Fermé', 'Résolu'), false);
 });
+
+test('les compteurs du tableau de bord correspondent aux filtres de la liste', async () => {
+  const { ticketCounts } = await import('../src/ticket-filters.mjs');
+  const tickets = [
+    {status:'Nouveau',owner:'Non attribué'},
+    {status:'Attribué',owner:'Marie'},
+    {status:'En cours',owner:'Marie'},
+    {status:'En attente du client',owner:'David'},
+    {status:'Résolu',owner:'Marie'},
+    {status:'Fermé',owner:'David'},
+  ];
+  const counts = ticketCounts(tickets);
+  assert.deepEqual(counts, {total:6,unassigned:1,inProgress:3,resolved:2});
+  assert.equal(tickets.filter(t=>matchesStatus(t.status,'En cours de traitement')).length, counts.inProgress);
+  assert.equal(tickets.filter(t=>matchesStatus(t.status,'Résolus ou fermés')).length, counts.resolved);
+});

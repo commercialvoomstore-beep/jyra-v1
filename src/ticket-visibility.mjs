@@ -13,3 +13,7 @@ export function personalTicketCounts(tickets) {
     resolved: tickets.filter(ticket => ['Résolu', 'Fermé'].includes(ticket.status)).length,
   };
 }
+
+export function canManageAssignments(profile, demo = false) {
+  return demo || Boolean(profile?.active && profile.role === 'admin');
+}

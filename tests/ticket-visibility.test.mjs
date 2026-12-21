@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {visibleTickets, personalTicketCounts} from '../src/ticket-visibility.mjs';
+import {visibleTickets, personalTicketCounts, canManageAssignments} from '../src/ticket-visibility.mjs';
 const rows = [
  {id:'mine1',assigneeId:'me',status:'En cours'},
  {id:'mine2',assigneeId:'me',status:'En attente du client'},
@@ -25,4 +25,13 @@ test('a transferred ticket no longer appears for the previous owner',()=>{
  const transferred=[{id:'1',assigneeId:'new-owner',status:'En cours'}];
  assert.equal(visibleTickets(transferred,{role:'collaborator',active:true},'old-owner').length,0);
  assert.equal(visibleTickets(transferred,{role:'collaborator',active:true},'new-owner').length,1);
+});
+
+
+test('seuls les administrateurs actifs peuvent voir le contrôle d’attribution',()=>{
+ assert.equal(canManageAssignments({role:'admin',active:true}),true);
+ assert.equal(canManageAssignments({role:'collaborator',active:true}),false);
+ assert.equal(canManageAssignments({role:'admin',active:false}),false);
+ assert.equal(canManageAssignments(null),false);
+ assert.equal(canManageAssignments(null,true),true);
 });

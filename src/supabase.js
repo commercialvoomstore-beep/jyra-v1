@@ -29,6 +29,7 @@ export async function loadTickets(userId) {
   const labels = { assignment: 'Attribution modifiée', status: 'Statut modifié', priority: 'Priorité modifiée', category: 'Catégorie modifiée', incoming: 'Message client reçu', created: 'Ticket créé', attachments_pending: 'Pièces jointes non importées : consulter Outlook' };
   return {
     profile: profileResult.data,
+    users: profiles.filter(p => p.active).map(p => ({id:p.id, display_name:p.display_name, role:p.role})).sort((a,b) => a.display_name.localeCompare(b.display_name, 'fr')),
     tickets: tickets.map(t => {
       const thread = messages.filter(m => m.ticket_id === t.id);
       const firstIncoming = thread.find(m => m.kind === 'incoming');

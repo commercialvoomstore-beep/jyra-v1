@@ -28,3 +28,9 @@ La migration et la création du premier profil administrateur sont décrites dan
 Un prototype d’import Outlook pour neuf boîtes distinctes est décrit dans [`supabase/GRAPH_SETUP.md`](supabase/GRAPH_SETUP.md). Il doit être configuré et testé avant activation ; l’envoi de réponses et les pièces jointes ne sont pas encore pris en charge.
 
 Les tests unitaires des contrôles Graph s’exécutent avec `node --test tests/graph-helpers.test.mjs`.
+
+## Notifications d'attribution
+
+La cloche affiche les dernières attributions encore en cours destinées à l'utilisateur connecté, à partir de l'historique existant. Les attributions effectuées par l'utilisateur lui-même ne déclenchent pas d'alerte. Les données se rafraîchissent environ toutes les 60 secondes lorsque l'onglet est visible, ainsi qu'au retour sur l'onglet ; une erreur de rafraîchissement est signalée. Les notifications lues sont mémorisées dans le navigateur de l'utilisateur, pas synchronisées entre appareils. Un lien « Mes tickets » permet aussi d'accéder directement aux tickets attribués.
+
+Aucun e-mail ni notification système n'est envoyé : un utilisateur doit ouvrir l'application pour voir les alertes. Les notifications de réponse client et autres événements ne sont pas encore implémentées. Tester avec deux comptes Supabase distincts avant utilisation ; aucune nouvelle migration n'est nécessaire pour cette fonctionnalité. Les tests unitaires s'exécutent avec `node --test tests/*.test.mjs`.

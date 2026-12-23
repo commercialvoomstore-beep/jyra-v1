@@ -8,3 +8,8 @@
 .overview-icon.blue{color:#6398e4;background:#ebf3ff}
 .overview-icon.teal,.stat-icon.teal{color:#398c96;background:#e9f7f7}.tiny-dot.teal{background:#54a9ad}.tabs{overflow-x:auto}.tabs button{white-space:nowrap;flex-shrink:0}@media(min-width:1101px){.overview-stats,.stats{grid-template-columns:repeat(5,minmax(0,1fr))}}@media(min-width:761px) and (max-width:1100px){.overview-stats,.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1101px){.overview-stats.personal-stats,.stats.personal-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Liste des entités : défilement indépendant du reste du tableau de bord. */
+.entity-list{max-height:285px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px;scrollbar-width:thin;scrollbar-color:#b6a9eb #f3f1fa}
+.entity-list:focus-visible{outline:2px solid #7763da;outline-offset:3px;border-radius:4px}
+.entity-symbol{flex-shrink:0}

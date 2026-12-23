@@ -13,3 +13,13 @@
 .entity-list{max-height:285px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px;scrollbar-width:thin;scrollbar-color:#b6a9eb #f3f1fa}
 .entity-list:focus-visible{outline:2px solid #7763da;outline-offset:3px;border-radius:4px}
 .entity-symbol{flex-shrink:0}
+
+/* Préparation de la réponse e-mail : aucun envoi n'est activé. */
+.reply-composer{margin:20px 0;padding:16px;border:1px solid #e8e4fa;border-radius:10px;background:#fcfbff}
+.reply-composer h3{display:flex;align-items:center;gap:8px;margin:0 0 14px;color:#554b82}
+.reply-addresses{display:grid;gap:6px;margin-bottom:14px;font-size:11px;overflow-wrap:anywhere}
+.reply-addresses p{display:flex;gap:8px;margin:0}.reply-addresses span{min-width:43px;color:#9293a1}.reply-addresses b{font-weight:600;color:#57586a}
+.reply-composer label{display:block;font-size:11px;font-weight:700;margin-bottom:7px;color:#55576b}
+.reply-composer textarea{display:block;width:100%;min-height:110px;resize:vertical;padding:10px;border:1px solid #dedbea;border-radius:7px;background:#fff;color:#333549;font:inherit}
+.reply-warning{font-size:11px;line-height:1.5;color:#846a3b;margin:9px 0}
+.reply-composer button{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:7px;padding:9px 12px;background:#d9d5e9;color:#77718f;cursor:not-allowed;font-weight:700;font-size:11px}

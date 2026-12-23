@@ -21,3 +21,19 @@ test('only messages received on or after the explicit cutoff are eligible', () =
   assert.throws(() => isAtOrAfter('invalid', cutoff));
   assert.throws(() => isAtOrAfter(cutoff, null));
 });
+
+test('historical backfill has a strict, bounded window and explicit mode', async () => {
+  const {syncMode, withinHistoricalWindow, historicalStartUrl} = await import('../supabase/functions/graph-sync/helpers.mjs');
+  const start = '2026-11-01T00:00:00Z', end = '2026-12-20T00:00:00Z';
+  assert.equal(syncMode(undefined), 'normal');
+  assert.equal(syncMode('historical-backfill'), 'historical-backfill');
+  assert.equal(syncMode('other'), null);
+  assert.equal(withinHistoricalWindow(start, start, end), true);
+  assert.equal(withinHistoricalWindow(end, start, end), false);
+  assert.equal(withinHistoricalWindow('2026-10-31T23:59:59Z', start, end), false);
+  assert.throws(() => withinHistoricalWindow(start, end, start));
+  assert.throws(() => withinHistoricalWindow(null, start, end));
+  const url = new URL(historicalStartUrl('contact@example.ci', start, end));
+  assert.match(url.searchParams.get('$filter'), /receivedDateTime ge 2026-11-01T00:00:00\.000Z and receivedDateTime lt 2026-12-20T00:00:00\.000Z/);
+  assert.equal(url.searchParams.get('$orderby'), 'receivedDateTime asc');
+});

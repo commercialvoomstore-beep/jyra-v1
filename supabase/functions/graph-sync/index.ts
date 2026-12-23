@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { graphUrl, normalizeMailbox, isAtOrAfter } from './helpers.mjs';
+import { graphUrl, normalizeMailbox, isAtOrAfter, syncMode, withinHistoricalWindow, historicalStartUrl } from './helpers.mjs';
 
 type Address = { emailAddress?: { address?: string; name?: string } };
 type Message = {
@@ -36,6 +36,8 @@ Deno.serve(async (req) => {
     try { body = await req.json(); } catch { return new Response('Invalid request', { status: 400 }); }
     const requested = body && typeof body === 'object' && 'mailbox' in body ? normalizeMailbox((body as {mailbox: unknown}).mailbox) : null;
     if (!requested) return new Response('Invalid mailbox', { status: 400 });
+    const mode = syncMode(body && typeof body === 'object' && 'mode' in body ? (body as {mode: unknown}).mode : undefined);
+    if (!mode) return new Response('Invalid mode', { status: 400 });
     mailbox = requested;
     db = createClient(required('SUPABASE_URL'), required('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
     lease = crypto.randomUUID();
@@ -46,6 +48,17 @@ Deno.serve(async (req) => {
     const cutoff = acquired.data.import_after;
     if (typeof cutoff !== 'string' || !Number.isFinite(Date.parse(cutoff))) throw new Error('Mailbox activation date missing');
 
+    let historical: {starts_at: string; ends_at: string; next_url: string | null; completed_at: string | null} | null = null;
+    if (mode === 'historical-backfill') {
+      const state = await db.from('graph_backfill_state').select('starts_at,ends_at,next_url,completed_at').eq('mailbox', mailbox).maybeSingle();
+      if (state.error) throw state.error;
+      if (!state.data) throw new Error('Historical backfill is not configured');
+      historical = state.data;
+      if (historical.completed_at) return Response.json({mode, complete: true, imported: 0, review: 0});
+      if (!withinHistoricalWindow(historical.starts_at, historical.starts_at, historical.ends_at)) throw new Error('Invalid historical window');
+      if (Date.parse(historical.ends_at) > Date.parse(cutoff)) throw new Error('Historical window exceeds normal cutoff');
+    }
+
     const tokenResponse = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }),
@@ -55,7 +68,7 @@ Deno.serve(async (req) => {
     if (!token) throw new Error('Microsoft token missing');
     const base = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/mailFolders/inbox/messages/delta`;
     const start = `${base}?$select=id,conversationId,subject,from,toRecipients,ccRecipients,body,receivedDateTime,hasAttachments`;
-    let next = graphUrl(acquired.data.next_url || start);
+    let next = historical ? graphUrl(historical.next_url || historicalStartUrl(mailbox, historical.starts_at, historical.ends_at)) : graphUrl(acquired.data.next_url || start);
     let pages = 0, imported = 0, review = 0;
     // One page per request limits function duration. Checkpointing is done only after the whole page succeeds.
     const response = await fetch(next, { headers: { Authorization: `Bearer ${token}`, Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
@@ -64,13 +77,13 @@ Deno.serve(async (req) => {
     if (!Array.isArray(data.value)) throw new Error('Invalid Graph response');
     for (const message of data.value as Message[]) {
       if (message['@removed']) continue;
-      if (!isAtOrAfter(message.receivedDateTime, cutoff)) continue;
+      if (historical ? !withinHistoricalWindow(message.receivedDateTime, historical.starts_at, historical.ends_at) : !isAtOrAfter(message.receivedDateTime, cutoff)) continue;
       const sender = message.from?.emailAddress?.address?.trim().toLowerCase();
       if (!message.id || !sender) throw new Error('Message is missing its id or sender; cursor preserved');
       // Ignore messages sent by the monitored mailbox itself.
       if (sender === mailbox.toLowerCase()) continue;
       if (message.body?.contentType && message.body.contentType.toLowerCase() !== 'text') throw new Error('Graph did not return a plain-text body; cursor preserved');
-      const result = await db.rpc('graph_mailbox_import', {
+      const result = await db.rpc(historical ? 'graph_backfill_import' : 'graph_mailbox_import', {
         p_mailbox: mailbox, p_token: lease, p_graph_id: message.id, p_conversation_id: message.conversationId || null,
         p_sender_email: sender, p_sender_name: message.from?.emailAddress?.name || null,
         p_subject: message.subject || '',
@@ -80,6 +93,12 @@ Deno.serve(async (req) => {
       if (result.error) throw result.error;
       if (result.data === 'imported') imported++;
       if (result.data === 'review') review++;
+    }
+    if (historical) {
+      const cursor = data['@odata.nextLink'] ? graphUrl(data['@odata.nextLink']) : null;
+      const saved = await db.rpc('graph_backfill_save', {p_mailbox: mailbox, p_token: lease, p_url: cursor, p_complete: !cursor});
+      if (saved.error || !saved.data) throw new Error('Unable to save historical checkpoint');
+      return Response.json({mode, pages: 1, imported, review, has_more: Boolean(cursor), complete: !cursor});
     }
     const cursor = data['@odata.nextLink'] || data['@odata.deltaLink'];
     if (!cursor) throw new Error('Graph cursor missing; cursor preserved');

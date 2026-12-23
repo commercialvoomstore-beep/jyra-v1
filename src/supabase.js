@@ -42,7 +42,7 @@ export async function loadTickets(userId) {
         owner: t.assignee_id ? (profileById.get(t.assignee_id) || 'Utilisateur inconnu') : 'Non attribué',
         date: t.created_at, body: firstIncoming?.body || 'Aucun message disponible.',
         events: [
-          ...thread.filter(m => m.id !== firstIncoming?.id).map(m => ({text: `${m.kind === 'internal_note' ? 'Note interne' : m.kind === 'incoming' ? 'Message client' : 'Réponse envoyée'} : ${m.body}`, date: m.created_at})),
+          ...thread.filter(m => m.id !== firstIncoming?.id).map(m => ({text: `${m.kind === 'internal_note' ? 'Note interne' : m.kind === 'incoming' ? 'Message client' : 'Réponse acceptée par Microsoft Graph'} : ${m.body}`, date: m.created_at})),
           ...events.filter(e => e.ticket_id === t.id && e.event_type !== 'internal_note').map(e => ({text: formatTicketEvent(e, profileById), date: e.created_at})),
         ].sort((a,b) => new Date(a.date) - new Date(b.date)),
       };

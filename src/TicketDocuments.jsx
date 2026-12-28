@@ -3,7 +3,7 @@ import {Paperclip, Download} from 'lucide-react';
 import {supabase} from './supabase';
 import {safeDocumentName, documentName, documentProblem} from './ticket-documents.mjs';
 
-export default function TicketDocuments({ticketId, demo}) {
+export default function TicketDocuments({ticketId, demo, canUpload = true}) {
   const [files,setFiles]=useState([]), [loading,setLoading]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const input=useRef(null);
   const load=useCallback(async()=>{
@@ -50,7 +50,7 @@ export default function TicketDocuments({ticketId, demo}) {
     {demo ? <p>Ajout de documents indisponible en mode démonstration.</p> : <>
       {error&&<p role="alert" className="document-error">{error}</p>}
       {loading?<p>Chargement des documents…</p>:files.length?<ul>{files.map(f=><li key={f.name}><span>{documentName(f.name)}</span><button type="button" onClick={()=>download(f)} disabled={busy}><Download size={14}/> Télécharger</button></li>)}</ul>:<p>Aucun document ajouté.</p>}
-      <input ref={input} type="file" onChange={upload} disabled={busy} aria-label="Choisir un document interne"/>
+      {canUpload ? <input ref={input} type="file" onChange={upload} disabled={busy} aria-label="Choisir un document interne"/> : <p>Ajout indisponible tant que le ticket est fermé.</p>}
       <small>Les noms de fichiers sont simplifiés. N’ouvrez que des documents de confiance.</small>
     </>}
   </section>;

@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { graphUrl, normalizeMailbox, isAtOrAfter, syncMode, withinHistoricalWindow, historicalStartUrl } from './helpers.mjs';
+import { graphUrl, normalizeMailbox, isAtOrAfter, syncMode, withinHistoricalWindow, historicalStartUrl, boundedHtml } from './helpers.mjs';
 
 type Address = { emailAddress?: { address?: string; name?: string } };
 type Message = {
@@ -69,7 +69,8 @@ Deno.serve(async (req) => {
     const base = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/mailFolders/inbox/messages/delta`;
     const start = `${base}?$select=id,conversationId,subject,from,toRecipients,ccRecipients,body,receivedDateTime,hasAttachments`;
     let next = historical ? graphUrl(historical.next_url || historicalStartUrl(mailbox, historical.starts_at, historical.ends_at)) : graphUrl(acquired.data.next_url || start);
-    let pages = 0, imported = 0, review = 0;
+    let pages = 0, imported = 0, review = 0, richImported = 0, richFallback = 0, richAttempts = 0;
+    const richDeadline = Date.now() + 45000;
     // One page per request limits function duration. Checkpointing is done only after the whole page succeeds.
     const response = await fetch(next, { headers: { Authorization: `Bearer ${token}`, Prefer: 'IdType="ImmutableId", outlook.body-content-type="text"' } });
     if (!response.ok) throw new Error(`Microsoft Graph request failed (${response.status}); cursor preserved`);
@@ -83,15 +84,34 @@ Deno.serve(async (req) => {
       // Ignore messages sent by the monitored mailbox itself.
       if (sender === mailbox.toLowerCase()) continue;
       if (message.body?.contentType && message.body.contentType.toLowerCase() !== 'text') throw new Error('Graph did not return a plain-text body; cursor preserved');
-      const result = await db.rpc(historical ? 'graph_backfill_import' : 'graph_mailbox_import', {
+      // HTML est optionnel et ne concerne jamais la récupération historique.
+      // L'échec de cette lecture supplémentaire conserve l'import texte et le curseur normal.
+      const richEnabled = !historical && Deno.env.get('GRAPH_RICH_BODY_ENABLED') === 'true';
+      let html: string | null = null;
+      if (richEnabled && richAttempts < 20 && Date.now() < richDeadline) {
+        richAttempts++;
+        try {
+          const messageUrl = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(mailbox)}/messages/${encodeURIComponent(message.id)}?$select=body`;
+          const richResponse = await fetch(messageUrl, {
+            headers: { Authorization: `Bearer ${token}`, Prefer: 'IdType="ImmutableId", outlook.body-content-type="html"' },
+            redirect: 'error', signal: AbortSignal.timeout(2500),
+          });
+          if (richResponse.ok) html = boundedHtml((await richResponse.json())?.body);
+        } catch {
+          // Ne pas consigner le contenu, l'adresse ou l'identifiant du message.
+        }
+      }
+      const args = {
         p_mailbox: mailbox, p_token: lease, p_graph_id: message.id, p_conversation_id: message.conversationId || null,
         p_sender_email: sender, p_sender_name: message.from?.emailAddress?.name || null,
         p_subject: message.subject || '',
         p_body: message.body?.content || '', p_received_at: message.receivedDateTime || null,
         p_has_attachments: Boolean(message.hasAttachments),
-      });
+        ...(richEnabled ? {p_body_html: html} : {}),
+      };
+      const result = await db.rpc(historical ? 'graph_backfill_import' : richEnabled ? 'graph_mailbox_import_rich' : 'graph_mailbox_import', args);
       if (result.error) throw result.error;
-      if (result.data === 'imported') imported++;
+      if (result.data === 'imported') { imported++; if (richEnabled) { if (html) richImported++; else richFallback++; } }
       if (result.data === 'review') review++;
     }
     if (historical) {
@@ -105,7 +125,7 @@ Deno.serve(async (req) => {
     const saved = await db.rpc('graph_mailbox_save', { p_mailbox: mailbox, p_token: lease, p_url: graphUrl(cursor) });
     if (saved.error || !saved.data) throw new Error('Unable to save Graph cursor');
     pages++;
-    return Response.json({ pages, imported, review, has_more: Boolean(data['@odata.nextLink']) });
+    return Response.json({ pages, imported, review, html_imported: richImported, html_fallback: richFallback, has_more: Boolean(data['@odata.nextLink']) });
   } catch (error) {
     console.error('Graph synchronization failed:', error instanceof Error ? error.message : 'database error');
     return new Response('Synchronization failed. Check server logs and configuration.', { status: 500 });

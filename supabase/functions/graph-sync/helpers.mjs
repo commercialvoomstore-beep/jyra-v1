@@ -42,3 +42,9 @@ export function historicalStartUrl(mailbox, startsAt, endsAt) {
   url.searchParams.set('$top', '25');
   return graphUrl(url.toString());
 }
+
+// Un HTML absent, non reconnu ou trop volumineux ne doit pas bloquer l'import texte.
+export function boundedHtml(body) {
+  if (!body || typeof body.contentType !== 'string' || body.contentType.toLowerCase() !== 'html' || typeof body.content !== 'string' || !body.content) return null;
+  return new TextEncoder().encode(body.content).length <= 1048576 ? body.content : null;
+}

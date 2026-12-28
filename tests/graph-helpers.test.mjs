@@ -37,3 +37,11 @@ test('historical backfill has a strict, bounded window and explicit mode', async
   assert.match(url.searchParams.get('$filter'), /receivedDateTime ge 2026-11-01T00:00:00\.000Z and receivedDateTime lt 2026-12-20T00:00:00\.000Z/);
   assert.equal(url.searchParams.get('$orderby'), 'receivedDateTime asc');
 });
+
+test('corps HTML optionnel et borné en octets', async () => {
+  const {boundedHtml} = await import('../supabase/functions/graph-sync/helpers.mjs');
+  assert.equal(boundedHtml({contentType:'HTML',content:'<b>Bonjour</b>'}),'<b>Bonjour</b>');
+  assert.equal(boundedHtml({contentType:'text',content:'bonjour'}),null);
+  assert.equal(boundedHtml({contentType:'html',content:'é'.repeat(524289)}),null);
+  assert.equal(boundedHtml(null),null);
+});

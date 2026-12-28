@@ -72,3 +72,9 @@
 .message-description-heading button:hover{text-decoration:underline}
 .ticket-dialog-main .message-description p{max-width:90ch;margin-top:12px;color:#4f5265;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:700px){.ticket-dialog-main .message-description p{font-size:13px;line-height:1.65}}
+
+/* La liste reste dans son panneau, même lorsqu'elle contient beaucoup de tickets. */
+.ticket-panel .table-wrap{max-height:clamp(300px,55vh,680px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c5bce8 #f7f6fb}
+.ticket-panel .table-wrap:focus-visible{outline:3px solid #a99af2;outline-offset:-3px}
+.ticket-panel .table-wrap thead th{position:sticky;top:0;z-index:1;background:#fafafd;box-shadow:0 1px 0 #eeeef3}
+@media(max-width:760px){.ticket-panel .table-wrap{max-height:55vh}}

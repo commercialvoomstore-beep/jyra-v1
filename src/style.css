@@ -23,3 +23,15 @@
 .reply-composer textarea{display:block;width:100%;min-height:110px;resize:vertical;padding:10px;border:1px solid #dedbea;border-radius:7px;background:#fff;color:#333549;font:inherit}
 .reply-warning{font-size:11px;line-height:1.5;color:#846a3b;margin:9px 0}
 .reply-composer button{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:7px;padding:9px 12px;background:#d9d5e9;color:#77718f;cursor:not-allowed;font-weight:700;font-size:11px}
+
+.reply-composer button:not(:disabled){background:#6f5bd6;color:#fff;cursor:pointer}
+.reply-composer button:not(:disabled):hover{background:#5e4cc5}
+.reply-composer .reply-secondary{margin-left:8px;background:#ece9f7;color:#6658a5}
+.reply-composer .reply-secondary:not(:disabled){background:#ece9f7;color:#6658a5}
+.reply-review{margin-top:16px;padding:13px;border:1px solid #eadfca;border-radius:8px;background:#fffaf0}
+.reply-review p{margin:0 0 10px;color:#786340;font-size:11px;line-height:1.5}
+.reply-review textarea{min-height:72px}
+.reply-review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.reply-review .reply-secondary{margin-left:0}
+
+.reply-review details{margin:8px 0;font-size:11px;color:#67578f}.reply-review-body{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#fff;border-radius:6px}

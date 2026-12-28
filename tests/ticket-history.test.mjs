@@ -11,3 +11,8 @@ test('historique : libération et profils manquants restent lisibles', () => {
   assert.equal(formatTicketEvent({event_type:'assignment',actor_id:null,old_value:'missing',new_value:null},profiles), 'Attribution par Système ou auteur inconnu : Utilisateur inconnu → Non attribué');
   assert.equal(formatTicketEvent({event_type:'status',new_value:'En cours'},profiles), 'Statut modifié : En cours');
 });
+
+test('la vérification manuelle est tracée avec son auteur et son résultat', () => {
+  const names = new Map([['admin', 'Admin test']]);
+  assert.equal(formatTicketEvent({event_type:'reply_reviewed',actor_id:'admin',new_value:'Non-envoi confirmé manuellement : vérification effectuée'},names), 'Vérification de réponse par Admin test : Non-envoi confirmé manuellement : vérification effectuée');
+});

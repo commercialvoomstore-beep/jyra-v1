@@ -1,4 +1,5 @@
 import { formatTicketEvent } from './ticket-history.mjs';
+import { splitTicketMessages } from './ticket-thread.mjs';
 import { assignmentNotifications } from './notifications.mjs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -35,14 +36,16 @@ export async function loadTickets(userId) {
     tickets: tickets.map(t => {
       const thread = messages.filter(m => m.ticket_id === t.id);
       const firstIncoming = thread.find(m => m.kind === 'incoming');
+      const {responses, events: messageEvents} = splitTicketMessages(thread, firstIncoming?.id, profileById);
       return {
         id: t.id, number: `TK-${t.number}`, subject: t.subject, sender: t.sender_name || t.sender_email,
         email: t.sender_email, recipient: t.recipient_address, category: categoryById.get(t.category_id) || 'Sans catégorie',
         categoryId: t.category_id, status: t.status, priority: t.priority, assigneeId: t.assignee_id,
         owner: t.assignee_id ? (profileById.get(t.assignee_id) || 'Utilisateur inconnu') : 'Non attribué',
         date: t.created_at, body: firstIncoming?.body || 'Aucun message disponible.', bodyMessageId: firstIncoming?.id || null,
+        responses,
         events: [
-          ...thread.filter(m => m.id !== firstIncoming?.id).map(m => m.kind === 'incoming' ? ({text: 'Message client', body: m.body, messageId: m.id, date: m.created_at}) : ({text: `${m.kind === 'internal_note' ? 'Note interne' : 'Réponse sortante'} : ${m.body}`, date: m.created_at})),
+          ...messageEvents,
           ...events.filter(e => e.ticket_id === t.id && e.event_type !== 'internal_note').map(e => ({text: formatTicketEvent(e, profileById), date: e.created_at})),
         ].sort((a,b) => new Date(a.date) - new Date(b.date)),
       };

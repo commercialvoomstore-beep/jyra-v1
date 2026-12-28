@@ -36,3 +36,30 @@
 
 .reply-review details{margin:8px 0;font-size:11px;color:#67578f}.reply-review-body{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#fff;border-radius:6px}
 .ticket-documents{margin:18px 0;padding:16px;border:1px solid #e7e4f1;border-radius:10px;background:#fbfaff}.ticket-documents h3{display:flex;align-items:center;gap:8px;margin:0 0 8px}.ticket-documents p,.ticket-documents small{font-size:12px;color:#77758a;line-height:1.5}.ticket-documents input{display:block;max-width:100%;margin:12px 0;font-size:12px}.ticket-documents ul{padding:0;list-style:none}.ticket-documents li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e7e4f1;font-size:12px}.ticket-documents li span{overflow-wrap:anywhere}.ticket-documents li button{display:flex;align-items:center;gap:4px;white-space:nowrap}.ticket-documents .document-error{color:#ad3445}.close-ticket-button{padding:9px 14px;border:1px solid #7565cf;border-radius:7px;background:#fff;color:#5e4eb8;font-weight:600;cursor:pointer}
+
+/* Fiche ticket : espace de travail élargi, avec la page visible en arrière-plan. */
+.overlay{justify-content:center;align-items:center;padding:24px 5vw;background:#29263b80}
+.ticket-dialog{width:min(1420px,100%);height:min(960px,100%);max-height:100%;border:1px solid #e6e4ef;border-radius:16px;box-shadow:0 24px 80px #211c3b42;overflow:auto;overscroll-behavior:contain}
+.ticket-dialog .drawer-top{position:sticky;top:0;z-index:1;background:#fff;padding:16px 30px;border-bottom:1px solid #eeeef3}
+.ticket-dialog-close{width:36px;height:36px;border:1px solid #e9e7f0;border-radius:10px}
+.ticket-dialog-close:hover{color:#5e4dc4;background:#f5f3ff}
+.ticket-dialog .drawer-body{padding:28px 34px 36px}
+.ticket-dialog-heading{padding-bottom:24px;border-bottom:1px solid #eeeef3}
+.ticket-dialog-heading h2{font-size:24px;overflow-wrap:anywhere}
+.ticket-dialog-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,350px);gap:32px;align-items:start;padding-top:8px}
+.ticket-dialog-main,.ticket-dialog-sidebar{min-width:0}
+.ticket-dialog-main>h3,.ticket-dialog-sidebar>h3{margin:24px 0 15px}
+.ticket-dialog-main .message{padding:20px;background:#fff;box-shadow:0 3px 16px #27254b06}
+.ticket-dialog-main .message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.75}
+.ticket-dialog-main .event b{overflow-wrap:anywhere;white-space:pre-wrap}
+.ticket-dialog-sidebar{background:#faf9fd;border:1px solid #efedf4;border-radius:12px;padding:0 18px 20px;margin-top:24px}
+.ticket-dialog-sidebar>h3{margin-top:18px}
+.ticket-dialog-sidebar .detail-grid{grid-template-columns:1fr;gap:15px;background:transparent;border:0;border-radius:0;padding:0;margin:0 0 20px}
+.ticket-dialog-sidebar .edit-fields{margin:18px 0}
+.ticket-dialog-sidebar .ticket-documents{background:#fff}
+.ticket-dialog-sidebar .note-box{background:#fff}
+.ticket-dialog-sidebar .close-ticket-button{width:100%;display:flex;justify-content:center;padding:11px}
+.ticket-dialog :focus-visible{outline:3px solid #a99af2;outline-offset:2px}
+@media(max-width:900px){.overlay{padding:16px 3vw}.ticket-dialog-layout{grid-template-columns:minmax(0,1fr) minmax(250px,310px);gap:20px}.ticket-dialog .drawer-body{padding:24px}}
+@media(max-width:700px){.overlay{padding:8px}.ticket-dialog{width:100%;height:100%;border-radius:12px}.ticket-dialog .drawer-top{padding:12px 18px}.ticket-dialog .drawer-body{padding:20px 18px 28px}.ticket-dialog-heading h2{font-size:20px}.ticket-dialog-layout{grid-template-columns:1fr;gap:0}.ticket-dialog-sidebar{margin-top:18px}.ticket-dialog-sidebar .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.ticket-dialog-sidebar .detail-grid{grid-template-columns:1fr}.ticket-dialog-sidebar .edit-fields{flex-direction:column}}
